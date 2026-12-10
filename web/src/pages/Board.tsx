@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText, type BoardView, type Member } from "../api";
 import { useSession } from "../App";
 import { BoardStats } from "../components/BoardStats";
+import { NamePrompt } from "../components/NamePrompt";
 import { RankTabs, type BoardTab, type RankBy } from "../components/RankTabs";
 import { StatsChart } from "../components/StatsChart";
 import { InvitePanel } from "../components/InvitePanel";
@@ -31,13 +32,13 @@ export function Board({ id }: { id: string }) {
   const [tab, setTab] = useState<BoardTab>(() => {
     try {
       const saved = localStorage.getItem("rank-by");
-      return saved === "week" || saved === "stats" ? saved : "today";
+      return saved === "week" || saved === "days30" || saved === "stats" ? saved : "today";
     } catch {
       return "today";
     }
   });
   // The Stats tab lists members in the order of the Today ranking, so it needs no separate fetch.
-  const by: RankBy = tab === "week" ? "week" : "today";
+  const by: RankBy = tab === "stats" ? "today" : tab;
   const settingsRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -98,6 +99,7 @@ export function Board({ id }: { id: string }) {
 
   return (
     <>
+      <NamePrompt />
       <div>
         <Button variant="ghost" size="sm" onClick={() => navigate("/")}><ArrowLeft className="h-4 w-4" aria-hidden /> All boards</Button>
       </div>

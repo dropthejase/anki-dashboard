@@ -236,6 +236,32 @@ describe("leaderboard", () => {
     ]);
   });
 
+  it("ranks by the rolling 30-day total on the 30 day tab, and returns the total only there", async () => {
+    const { admin, member, board } = await setup();
+    const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+    const seed = (u: TestUser, d: string, n: number) =>
+      db().prepare("INSERT INTO daily_stats (user_id, local_date, review_count, updated_at) VALUES (?, ?, ?, ?)").bind(u.id, d, n, Date.now()).run();
+    await seed(admin, day(20), 500); // inside 30 days, outside 7
+    await seed(admin, day(29), 100); // the oldest day of the window
+    await seed(admin, day(30), 9_999); // just outside
+    await seed(member, day(2), 300);
+    await pushStats(admin, 10, day(0));
+    await pushStats(member, 90, day(0));
+    const get = async (by: string) => (await call("GET", `/api/boards/${board.id}?by=${by}`, { cookie: admin.cookie })).data.members;
+    const month = await get("days30");
+    expect(month.map((m: any) => [m.display_name, m.rank, m.month])).toEqual([
+      ["Admin", 1, 610],
+      ["Member", 2, 390],
+    ]);
+    // The 7 and today tabs keep their window and do not return a monthly total.
+    const week = await get("week");
+    expect(week.map((m: any) => [m.display_name, m.week, m.month])).toEqual([
+      ["Member", 390, null],
+      ["Admin", 10, null],
+    ]);
+    expect((await get("today")).every((m: any) => m.month === null)).toBe(true);
+  });
+
   it("ranks by the 7-day total when asked, and rejects any other value", async () => {
     const { admin, member, board } = await setup();
     const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);

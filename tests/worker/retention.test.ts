@@ -57,15 +57,15 @@ describe("retention purge", () => {
     expect(await count("SELECT COUNT(*) AS n FROM boards")).toBe(0);
   });
 
-  it("deletes daily counts older than ten days and keeps recent ones", async () => {
+  it("deletes daily counts older than 35 days and keeps recent ones", async () => {
     const u = await makeUser("Active");
     const day = (n: number) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
-    for (const n of [0, 8, 9, 11, 40]) {
+    for (const n of [0, 8, 34, 36, 60]) {
       await db().prepare("INSERT INTO daily_stats (user_id, local_date, review_count, updated_at) VALUES (?, ?, 5, ?)").bind(u.id, day(n), Date.now()).run();
     }
     await purge(db(), Date.now());
     const left = await db().prepare("SELECT local_date FROM daily_stats WHERE user_id = ? ORDER BY local_date").bind(u.id).all<{ local_date: string }>();
-    expect(left.results.map((r) => r.local_date)).toEqual([day(9), day(8), day(0)]);
+    expect(left.results.map((r) => r.local_date)).toEqual([day(34), day(8), day(0)]);
     expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = ?", u.id)).toBe(1);
   });
 

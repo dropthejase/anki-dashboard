@@ -4,7 +4,7 @@ import type { Member } from "../../web/src/api";
 import { entryFor, StatsChart } from "../../web/src/components/StatsChart";
 
 const member = (name: string, stats: Member["stats"], over: Partial<Member> = {}): Member => ({
-  rank: 1, user_id: name, display_name: name, role: "member", today: 0, week: 0, last_updated: null, is_me: false, stats, ...over,
+  rank: 1, user_id: name, display_name: name, role: "member", today: 0, week: 0, last_updated: null, is_me: false, stats, month: null, ...over,
 });
 const stats = (over: Partial<NonNullable<Member["stats"]>> = {}): NonNullable<Member["stats"]> => ({
   days_studied: 10, retention_today: { passed: 40, failed: 10 }, retention_week: { passed: 90, failed: 10 }, ...over,

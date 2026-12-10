@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import { useSession } from "../App";
 import { BoardPicture } from "../components/BoardPicture";
+import { NamePrompt } from "../components/NamePrompt";
 import { SectionLabel } from "../components/SectionLabel";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -76,6 +77,7 @@ export function Home() {
 
   return (
     <>
+      <NamePrompt />
       <section aria-label="Your boards">
         <SectionLabel>Your boards</SectionLabel>
         {me.boards.length === 0 ? (

@@ -18,6 +18,20 @@ async function newUser(request: import("@playwright/test").APIRequestContext, na
   return anki;
 }
 
+test("someone on Anki's default name is asked for a better one, once", async ({ browser, request }) => {
+  const anki = await newUser(request, "User 1", 10);
+  const page = await signedIn(browser, anki);
+  const dialog = page.getByRole("dialog", { name: "Choose a name your friends will recognise" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Your name").fill("Jess");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("whoami")).toContainText("Jess");
+  await page.reload();
+  await expect(page.getByTestId("whoami")).toContainText("Jess");
+  await expect(dialog).toBeHidden();
+});
+
 test("sign-in shows an interstitial, clears the token, and the link is single use", async ({ browser, request }) => {
   const alice = await newUser(request, "Alice");
   const url = await alice.openLeaderboardUrl();
@@ -71,6 +85,11 @@ test("create a board, invite through the link, and see counts and admin controls
   await expect(bobPage.getByRole("tab", { name: "7 days" })).toHaveAttribute("aria-selected", "true");
   await expect(rows.nth(0).getByTestId("week")).toHaveText("120");
   await expect(rows.nth(1).getByTestId("week")).toHaveText("45");
+  // The 30 days tab ranks by the rolling 30-day total.
+  await bobPage.getByRole("tab", { name: "30 days" }).click();
+  await expect(bobPage.getByRole("tab", { name: "30 days" })).toHaveAttribute("aria-selected", "true");
+  await expect(rows.nth(0).getByTestId("days30")).toHaveText("120");
+  await expect(rows.nth(1).getByTestId("days30")).toHaveText("45");
   // The Stats tab charts Anki statistics. Alice sent some, Bob did not.
   await bobPage.getByRole("tab", { name: "Stats" }).click();
   const statRows = bobPage.getByTestId("stat-row");

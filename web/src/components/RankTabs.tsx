@@ -1,10 +1,11 @@
-export type RankBy = "today" | "week";
-/** The board's three views. Today and 7 days rank by a count. Stats compares Anki statistics. */
+export type RankBy = "today" | "week" | "days30";
+/** The board's four views. Today, 7 days and 30 days rank by a count. Stats compares Anki statistics. */
 export type BoardTab = RankBy | "stats";
 
 const TABS: { id: BoardTab; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "week", label: "7 days" },
+  { id: "days30", label: "30 days" },
   { id: "stats", label: "Stats" },
 ];
 
