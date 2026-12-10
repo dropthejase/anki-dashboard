@@ -18,6 +18,13 @@ function Rank({ rank }: { rank: number }) {
   return <span className="px-2.5 text-sm text-muted-foreground">{rank}</span>;
 }
 
+const COLUMN_LABEL: Record<RankBy, string> = { today: "Today", week: "7 days", days30: "30 days" };
+
+/** The member's count for the chosen tab. */
+export function countFor(m: Member, by: RankBy): number {
+  return by === "today" ? m.today : by === "week" ? m.week : (m.month ?? 0);
+}
+
 export function LeaderboardSkeleton() {
   return (
     <div className="flex flex-col gap-2" aria-label="Loading leaderboard">
@@ -34,7 +41,7 @@ export function Leaderboard({ members, by = "today", actions }: { members: Membe
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="px-3 py-2 font-medium">#</th>
             <th className="px-3 py-2 font-medium">Member</th>
-            <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{by === "today" ? "Today" : "7 days"}</th>
+            <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{COLUMN_LABEL[by]}</th>
             {actions && <th className="px-3 py-2 text-right font-medium"><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
@@ -57,7 +64,7 @@ export function Leaderboard({ members, by = "today", actions }: { members: Membe
                   <span className="text-xs text-muted-foreground">Updated {timeAgo(m.last_updated)}</span>
                 </div>
               </td>
-              <td className="px-3 py-3 text-right font-semibold tabular-nums"><CountUp value={by === "today" ? m.today : m.week} data-testid={by} /></td>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums"><CountUp value={countFor(m, by)} data-testid={by} /></td>
               {actions && <td className="px-3 py-3 text-right">{actions(m)}</td>}
             </tr>
           ))}

@@ -53,7 +53,7 @@ All times are Unix milliseconds. Dates are `YYYY-MM-DD` text. Every token is sto
 | `users` | `id` (random 128-bit hex), `display_name`, `created_at`, `last_active_date`, `last_push_at`, optionally `recovery_hash` and `recovery_created_at`, and the latest Anki statistics from a push (`stats_date`, `stats_days`, `stats_today_passed`, `stats_today_failed`, `stats_week_passed`, `stats_week_failed`) |
 | `devices` | One row per computer: `user_id`, `secret_hash` (the key's hash), `label`, `created_at`, `last_seen_at` |
 | `link_codes` | Hash of a code that adds a computer, with its expiry and `used_at` |
-| `daily_stats` | One row per `(user_id, local_date)` with `review_count` (0 to 10,000). Upserted with `MAX(existing, new)`. The daily purge deletes rows older than 10 days, because the board reads at most the last 8. |
+| `daily_stats` | One row per `(user_id, local_date)` with `review_count` (0 to 10,000). Upserted with `MAX(existing, new)`. The daily purge deletes rows older than 35 days, because the 30 days tab reads at most the last 32. |
 | `boards` | `id` (random 128-bit hex), `name`, `invite_enabled`, `invite_epoch`, `member_cap` |
 | `board_images` | One optional picture per board: `board_id`, `image` (a JPEG, at most 48 KB) and `version` (when it was set). Separate from `boards` so listing boards never reads image bytes. |
 | `memberships` | `(board_id, user_id)` with `role` of `admin` or `member` |
@@ -79,7 +79,7 @@ A signed-in user can make a recovery code on the Account page (160 random bits, 
 - An invite link is `/join#<boardId>.<token>` where the token is `HMAC-SHA256(INVITE_HMAC_KEY, boardId:epoch)`. It is computed when needed and never stored. Regenerating the link bumps `invite_epoch`, and disabling it turns joining off (ADR 0002).
 - Admins are equals. Rules that keep boards manageable (ADR 0004): the last admin cannot leave, be demoted or be removed; any admin can delete the board; deleting needs the exact board name; the daily job repairs any board found with members and no admin.
 - A board can have a picture (ADR 0007). Admins set it from Board settings: the browser crops and shrinks it to a 192-pixel square JPEG, and the Worker accepts only a JPEG of at most 48 KB. Members fetch it from `/api/boards/<id>/image?v=<version>`; the response is always `image/jpeg` with `nosniff` and a sandbox policy, and is cached for a year because the version in the address changes with the picture. The board lists and board view carry only `image_version`.
-- The leaderboard query ranks with a window function and returns the top 100 plus the caller's own row. `?by=today` (the default) ranks by today, then seven-day total, then name. `?by=week` ranks by seven-day total, then today, then name. Any other value is a 400, and only those two fixed orderings ever reach the query. The board page has Today and 7 days tabs, remembers the choice in the browser, and fetches the board again when the tab changes.
+- The leaderboard query ranks with a window function and returns the top 100 plus the caller's own row. `?by=today` (the default) ranks by today, then seven-day total, then name. `?by=week` ranks by seven-day total, then today, then name. `?by=days30` ranks by the rolling 30-day total (the last 30 days including the date being viewed), then seven-day total, then name, and is the only one that reads a month of counts, about 31 rows per member instead of 7. Any other value is a 400, and only those three fixed orderings ever reach the query. The board page has Today, 7 days, 30 days and Stats tabs, remembers the choice in the browser, and fetches the board again when the tab changes. The Home and board pages also show a close-able prompt to anyone still on one of Anki's default names ("User 1", "User 2" and so on); saving uses the same rename as the Account page, and closing it is remembered in that browser.
 
 ## Abuse limits
 
@@ -93,12 +93,12 @@ These figures come from reading the code and Cloudflare's published free-plan li
 - **Cost of a push:** one request and two rows written (the day's count and the account's last-push time). A push rejected for arriving too soon costs reads only. The add-on does not send when the count is unchanged.
 - **Rough capacity:** about 15 writes per active user per day if they push 7 times, which puts the free plan at about 6,600 users active on the same day. Most users push about 3 times, which is about 14,000. Past that, use Cloudflare's paid plan.
 - **Why 30 minutes between pushes:** it limits one account (or a looping add-on) to 48 pushes and about 100 writes a day. It does not reduce normal use.
-- **Growth:** `daily_stats` has one row per user per active day. The daily job deletes rows older than 10 days, because the board reads at most 8. Board pictures are at most 48 KB each, one per board.
+- **Growth:** `daily_stats` has one row per user per active day. The daily job deletes rows older than 35 days, because the 30 days tab reads at most 32, which is about 35 rows per active user. Board pictures are at most 48 KB each, one per board.
 - **Not done on purpose:** caching board views (responses differ per viewer and a cached response still counts as a Worker request), and halving the writes per push. Revisit both if usage approaches the limits above.
 
 ## Scheduled job
 
-A daily cron at 03:17 UTC runs `purge` in `src/retention.ts`: it deletes accounts that never synced or joined a board after 30 days, and accounts inactive for 365 days (at most 25 per run). When it removes a sole admin it promotes the longest-standing active member first, and it deletes boards left empty. It also repairs adminless boards and clears expired links, sessions, old rate-limit rows and daily counts older than 10 days. Locally it never runs by itself. Trigger it with `curl http://localhost:8787/cdn-cgi/local/scheduled`.
+A daily cron at 03:17 UTC runs `purge` in `src/retention.ts`: it deletes accounts that never synced or joined a board after 30 days, and accounts inactive for 365 days (at most 25 per run). When it removes a sole admin it promotes the longest-standing active member first, and it deletes boards left empty. It also repairs adminless boards and clears expired links, sessions, old rate-limit rows and daily counts older than 35 days. Locally it never runs by itself. Trigger it with `curl http://localhost:8787/cdn-cgi/local/scheduled`.
 
 ## Security headers
 

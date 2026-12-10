@@ -2,9 +2,9 @@ import { DAY_MS, utcDate } from "./validate";
 
 const NEVER_ACTIVATED_AFTER_MS = 30 * DAY_MS;
 const INACTIVE_AFTER_MS = 365 * DAY_MS;
-/** The board reads a 7-day window ending on a date up to 2 days either side of the server's date, so it reaches back at
- *  most 8 days. Ten days leaves a margin. Older daily counts are never read. */
-const KEEP_STATS_DAYS = 10;
+/** The 30 day tab reads a 30-day window ending on a date up to 2 days either side of the server's date, so it reaches back
+ *  at most 32 days. 35 days leaves a margin. Older daily counts are never read. */
+const KEEP_STATS_DAYS = 35;
 /** Bounds the work (and D1 calls) of one scheduled run. The job runs daily, so the backlog drains. */
 const MAX_INACTIVE_PER_RUN = 25;
 
@@ -100,7 +100,7 @@ export async function purge(db: D1Database, now: number): Promise<PurgeResult> {
     db.prepare("DELETE FROM login_links WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now),
     db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(now - 2 * DAY_MS),
-    // Keeps the table at about ten rows per active user, however long they stay.
+    // Keeps the table at about 35 rows per active user, however long they stay.
     db.prepare("DELETE FROM daily_stats WHERE local_date < ?").bind(utcDate(now - KEEP_STATS_DAYS * DAY_MS)),
   ]);
 

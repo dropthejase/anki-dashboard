@@ -1,6 +1,7 @@
 import { Flame, Target, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import type { Member } from "../api";
 import { CountUp } from "./CountUp";
+import { countFor } from "./Leaderboard";
 import type { RankBy } from "./RankTabs";
 
 function Tile({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
@@ -15,15 +16,15 @@ function Tile({ icon: Icon, label, children }: { icon: LucideIcon; label: string
 }
 
 function nudge(me: Member, members: Member[], by: RankBy): string {
-  const when = by === "today" ? "today" : "over 7 days";
+  const when = by === "today" ? "today" : by === "week" ? "over 7 days" : "over 30 days";
   const above = members.find((m) => m.rank === me.rank - 1);
   if (above) {
-    const gap = above[by] - me[by];
+    const gap = countFor(above, by) - countFor(me, by);
     return gap > 0 ? `${gap} card${gap === 1 ? "" : "s"} behind ${above.display_name}` : `Level with ${above.display_name} ${when}`;
   }
   const below = members.find((m) => m.rank === me.rank + 1);
   if (!below) return "Invite a friend to compete";
-  const lead = me[by] - below[by];
+  const lead = countFor(me, by) - countFor(below, by);
   return lead > 0 ? `${lead} card${lead === 1 ? "" : "s"} ahead of ${below.display_name}` : `Level with ${below.display_name} ${when}`;
 }
 
@@ -33,7 +34,7 @@ export function BoardStats({ members, total, by = "today" }: { members: Member[]
   return (
     <div className="flex flex-col gap-3" data-testid="board-stats">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Tile icon={Trophy} label={by === "today" ? "Your rank today" : "Your rank, 7 days"}>
+        <Tile icon={Trophy} label={by === "today" ? "Your rank today" : by === "week" ? "Your rank, 7 days" : "Your rank, 30 days"}>
           #{me.rank} <span className="text-base font-normal text-muted-foreground">of {total}</span>
         </Tile>
         <Tile icon={Flame} label="Today">

@@ -68,6 +68,8 @@ export interface Member {
   role: "admin" | "member";
   today: number;
   week: number;
+  /** The rolling 30-day total. Only filled in on the 30 days tab. */
+  month: number | null;
   last_updated: number | null;
   is_me: boolean;
   stats: MemberStats | null;

@@ -132,7 +132,7 @@ STRIDE: Spoofing, Tampering, Repudiation, Information disclosure, Denial of serv
 | T18 | The project owner publishes the add-on. Protect the AnkiWeb publishing account with a unique strong password in a password manager, and with MFA if AnkiWeb offers it (to verify). Keep the source public and the add-on small, publish from tagged commits, and review each release against a checklist. | To specify | Release checklist. |
 | T19 | Minimise dependencies, pin versions, run dependency audits in CI. | Design | CI audit step. |
 | T20 | Accepted. Add-on retries later. | Design | Retry and dedupe test. |
-| T21 | Account deletion, retention rules (30 days, 12 months, and daily counts kept for 10 days), and a privacy policy stating them. | Design | Delete removes all rows. |
+| T21 | Account deletion, retention rules (30 days, 12 months, and daily counts kept for 35 days), and a privacy policy stating them. | Design | Delete removes all rows. |
 | T22 | Never log request bodies, secrets or tokens. | Design | Log review. |
 | T23 | Treat server responses as untrusted data: parse JSON only, validate fields, never evaluate or download code, and verify TLS certificates. | Design | Add-on test with malformed and hostile responses. |
 | T24 | The add-on never follows redirects; any redirect is an error. | addon/core.py | `TestRedirects`: a 302 is refused and the secret never reaches the target. |

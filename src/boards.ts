@@ -72,24 +72,32 @@ export async function viewBoard(c: Ctx, boardId: string): Promise<Response> {
     throw new HttpError(400, "invalid_date");
   }
   const date = requested ?? utcDate(c.now);
-  // Which count the board is ranked by. Only these two fixed strings ever reach the query.
+  // Which count the board is ranked by. Only these three fixed orderings ever reach the query.
   const by = c.url.searchParams.get("by") ?? "today";
-  if (by !== "today" && by !== "week") throw new HttpError(400, "invalid_by");
-  const order = by === "week" ? "week DESC, today DESC, display_name" : "today DESC, week DESC, display_name";
+  const orders: Record<string, string> = {
+    today: "today DESC, week DESC, display_name",
+    week: "week DESC, today DESC, display_name",
+    days30: "total DESC, week DESC, display_name",
+  };
+  const order = Object.hasOwn(orders, by) ? orders[by] : null;
+  if (order === null) throw new HttpError(400, "invalid_by");
+  // The 30 day tab is the only one that reads a month of counts. The others read 7 days, so total equals week there.
+  const windowStart = addDays(date, by === "days30" ? -29 : -6);
   const members = await c.env.DB.prepare(
     `SELECT * FROM (
        SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS rank, * FROM (
          SELECT u.id AS user_id, u.display_name, m.role, m.joined_at,
                 u.stats_date, u.stats_days, u.stats_today_passed, u.stats_today_failed, u.stats_week_passed, u.stats_week_failed,
                 COALESCE(SUM(CASE WHEN d.local_date = ?2 THEN d.review_count END), 0) AS today,
-                COALESCE(SUM(d.review_count), 0) AS week,
+                COALESCE(SUM(CASE WHEN d.local_date >= ?6 THEN d.review_count END), 0) AS week,
+                COALESCE(SUM(d.review_count), 0) AS total,
                 MAX(d.updated_at) AS last_updated
          FROM memberships m JOIN users u ON u.id = m.user_id
          LEFT JOIN daily_stats d ON d.user_id = u.id AND d.local_date BETWEEN ?3 AND ?2
          WHERE m.board_id = ?1 GROUP BY u.id))
      WHERE rank <= ?4 OR user_id = ?5 ORDER BY rank`,
   )
-    .bind(board.id, date, addDays(date, -6), TOP_N, user.id)
+    .bind(board.id, date, windowStart, TOP_N, user.id, addDays(date, -6))
     .all<{
       rank: number;
       user_id: string;
@@ -98,6 +106,7 @@ export async function viewBoard(c: Ctx, boardId: string): Promise<Response> {
       joined_at: number;
       today: number;
       week: number;
+      total: number;
       last_updated: number | null;
       stats_date: string | null;
       stats_days: number | null;
@@ -127,8 +136,9 @@ export async function viewBoard(c: Ctx, boardId: string): Promise<Response> {
     date,
     join_path: showInvite && board.invite_enabled === 1 ? await joinPath(c, board) : null,
     members: members.results.map(
-      ({ stats_date, stats_days, stats_today_passed, stats_today_failed, stats_week_passed, stats_week_failed, ...m }) => ({
+      ({ stats_date, stats_days, stats_today_passed, stats_today_failed, stats_week_passed, stats_week_failed, total, ...m }) => ({
         ...m,
+        month: by === "days30" ? total : null,
         is_me: m.user_id === user.id,
         stats:
           stats_date !== null && stats_date >= freshFrom && stats_days !== null && stats_week_passed !== null && stats_week_failed !== null
